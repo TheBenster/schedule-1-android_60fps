@@ -1,54 +1,39 @@
-# Schedule I — Android Port (`arm64-v8a`)
-> Android enhancements development branch — see [PROGRESS.md](PROGRESS.md) for updated Kotlin, signing and Unity prerequisites, test status and limitations. Upstream screenshots and release claims below are for the original port.
+# Schedule I for Android
 
-**[Deutsch (README.de.md)](README.de.md)**
+[Deutsch](README.de.md) · [Build instructions](PROGRESS.md#local-build) · [GitHub Actions](PROGRESS.md#github-actions)
 
-A **Bring Your Own Game (BYOG)** clean-room Android (`arm64-v8a`) compatibility port for **Schedule I** (Unity `2022.3.62f2` IL2CPP, TVGS), running natively on Android Vulkan with an on-device **Cranelift ARM64 Lazy JIT** and persistent disk cache.
+An unofficial Android launcher for people who own **Schedule I** on Steam. It downloads the Windows game files from Steam and converts the assets for Vulkan on the device. The APK contains no game files.
 
-> **Legal / Clean-Room Notice:** This repository contains **zero** copyrighted Schedule I game assets, binaries, lifted game code, or proprietary Unity Editor runtime binaries. You must supply your own legally owned PC copy of Schedule I (and Unity `2022.3.62f2` Android runtime when building from source).
+**Experimental build.** The ARM64 APK compiled and passed signature, package and 16 KB alignment checks. Launcher startup, Steam sign-in, conversion and gameplay still need testing on Android. There are no verified frame-rate results for this branch.
 
----
+## Install from Steam
 
-## Verified On-Device Screenshots (AYN Odin 3 · Vulkan)
+You need Android 10 or later, ARM64, Vulkan support and enough free space for the download, temporary conversion files and installed game. You can use this installation method entirely on your phone.
 
-| Main Menu | Hyland Point | Dealership |
-| :---: | :---: | :---: |
-| ![Main Menu](docs/shot_odin3_menu.jpg) | ![Hyland Point](docs/shot_odin3_hyland.jpg) | ![Dealership](docs/shot_odin3_dealership.jpg) |
+1. Install the signed APK from a trusted build of this branch. If replacing an existing installation, export your saves first.
+2. Open **Download from Steam**. Scan the QR code with Steam Guard on a second device, or choose **Sign in with Steam Guard instead** to use one phone.
+3. Approve the sign-in and keep the launcher open. It checks your license, downloads the files and verifies their integrity before starting conversion.
+4. Once conversion finishes, select **Play**.
 
----
+Use **Download from Steam** again to resume an interrupted transfer or check for updates. **Pause** keeps downloaded data. **Cancel and delete download** removes the staged files. Logging out removes locally stored Steam credentials.
 
-## Key Features
+The downloader uses the public Windows IL2CPP depot. Conversion stops if the required game files or Unity version do not match. The alternate Mono branch is unsupported.
 
-- **Clean-Room On-Device Cranelift ARM64 Lazy JIT (`jit/` -> `libs1jit.a`)**:
-  - Translates Win64 x86-64 `GameAssembly.dll` functions on demand into native ARM64 machine code using `iced-x86` + `cranelift-codegen` with W^X executable slabs.
-  - **Zero hardcoded game RVAs** — dynamically binds all PE IAT imports (including `WS2_32.dll` ordinals), dynamically resolves all 241 Unity 2022.3 `il2cpp_*` PE exports, and structurally auto-detects MSVC `.pdata` C++ FH4 / FH3 / SEH / GS exception handlers.
-  - **ASLR-Safe Persistent Disk Cache** (`jit_cache/s1jit-v1-<arch>-<sha16>.bin`) with bulk slab loading so repeat launches boot cleanly with zero recompilation.
-  - **One Compact Clean-Room APK** instead of ~1.2 GB split static-AOT APKs.
-- **Native Unity 2022.3.62f2 Vulkan Rendering (`-force-vulkan`)**:
-  - Runs the real Android `libunity.so` Vulkan renderer paired with our custom `libil2cpp.so` compatibility bridge.
-  - Offline PC-side single-OBB & DXBC-to-SPIR-V shader repacker (`tools/build_android_obb.py`, `tools/s1_repack_vulkan_assets.py`).
-- **Bilingual Android Launcher (English & German)**:
-  - Automatically follows Android system language (`android/res/values/strings.xml` + `android/res/values-de/strings.xml`).
-  - Built-in SAF importer for `main.1.com.schedule1.recomp.obb` (progress bar + MB/s) and PC game folder fallback (`GameAssembly.dll` + `global-metadata.dat`).
-  - Live JIT cache monitor, **Clear JIT Cache**, **Run ARM64 Lazy JIT Self-Test**, and full Android gamepad-to-XInput bridging.
-- **16-KB Page Aligned**: ELF `PT_LOAD` (`0x4000`) and APK aligned for Android 15+ devices.
+### Manual installation
 
----
+Select the Steam game folder, a ZIP of that folder or a compatible unified OBB in the launcher. Folder and ZIP imports use the same on-device converter as the Steam download.
 
-## Quick Start (End User — Zero PC Tools Required!)
+## Controls and graphics
 
-1. **Download & install** `Schedule1-Android-Lazy-0.4.0.apk` from [Releases](https://github.com/zwaetschge/schedule-1-android/releases) on an `arm64-v8a` Android 10+ (API 29+) device with Vulkan support.
-2. **Copy your own legally owned Steam `Schedule I` folder** (or a `.zip` of it) onto your phone.
-3. **Open the Schedule I Launcher**:
-   - Tap **Import Steam Game Folder ("Schedule I")** and select your copied Steam folder, **OR**
-   - Tap **Import Steam ZIP or OBB (.zip / .obb)** and select your `.zip` archive (or a pre-built `main.1.com.schedule1.recomp.obb`).
-   - The built-in native ARM64 converter (`libs1repack.so`) automatically compiles all 26,989 DXBC shaders to Vulkan SPIR-V/SMOL-V, applies Android Vulkan/URP patches, and builds `main.1.com.schedule1.recomp.obb` directly on your device!
-4. *(Optional)* Tap **Run ARM64 Lazy JIT Self-Test** to verify `DllMain` + `il2cpp_init` and warm the JIT cache.
-5. Tap **Play Schedule I (Vulkan)**.
+Use the left stick to move and swipe on the right to look around. Tap the gear to reposition buttons, adjust size, opacity and sensitivity, or enable gyro aiming while holding LT. Physical controller input hides the overlay. Tap the controller icon to bring it back.
 
-## Graphics & Performance
+In **Graphics & Performance**, start with Auto and adjust the FPS limit, resolution, textures, shadows and detail distance. If the game crashes during startup, try **Safe mode** with the system graphics driver.
 
-In the launcher under **Graphics & Performance**: profile (Auto, Legion Tab Gen 5, Balanced, Performance, Quality, Battery saver, Custom), FPS limit, render resolution, graphics quality, detail distance, texture quality, shadows and an FPS counter. The values override the in-game graphics menu. On the **Lenovo Legion Tab Gen 5**, "Auto" picks 60 FPS at 120 Hz and a 67 % render resolution.
+## Saves and updates
+
+The launcher backs up saves before replacing game files. Export the current saves or the previous backup as a ZIP. To restore a slot, unzip it and select its `SaveGame_1` through `SaveGame_5` folder with the folder importer. You need one existing save profile and an empty destination slot.
+
+Android requires the same signing certificate for in-place APK updates. Keep an exported copy of your saves outside the app before uninstalling.
 
 ## Multiplayer (LAN & Custom Relay Server)
 
@@ -65,59 +50,11 @@ In the launcher under **Graphics & Performance**: profile (Auto, Legion Tab Gen 
 
 ---
 
-## Building From Source
+## Build the APK
 
-### 1. Provide Unity `2022.3.62f2` Android IL2CPP Runtime
-GitHub Actions retrieves the official Android module automatically when both Unity secrets are absent. For a local build under your Unity license, run `python3 tools/unity_module.py`. Alternatively, install Unity `2022.3.62f2` with **Android Build Support** in Unity Hub, then stage its runtime files (gitignored under `third_party/`):
+Follow the [local build guide](PROGRESS.md#local-build) or configure the [ARM64 launcher workflow](PROGRESS.md#github-actions). The workflow downloads the official Unity Android module, verifies its SHA-256 and extracts the required runtime files. Leave `UNITY_URL` and `UNITY_SHA256` unset for automatic provisioning. Configure a stable signing key before running the workflow.
 
-```bash
-UNITY_ANDROID_DIR="/path/to/Unity/Hub/Editor/2022.3.62f2/Editor/Data" \
-  ./tools/fetch_unity_android.sh
-```
-
-### 2. Build the Clean-Room ARM64 Lazy JIT APK (No PC Game Files Needed)
-
-```bash
-# Directly on a host with Rust (aarch64-linux-android), Android NDK r27+, SDK 35, JDK 17:
-./build.sh --lazy
-
-# Or reproducibly inside Docker (Linux / Windows WSL2):
-docker build -t schedule1-build -f docker/Dockerfile .
-docker run --rm -v "$PWD:/w" -w /w schedule1-build bash /w/build.sh --lazy
-```
-
-Output: `out/Schedule1-Android-Lazy-<version>.apk` (100% clean-room, signed & 16-KB page aligned).
-
-### 3. Self-Build ARM64 AOT APK (With Automatic Lazy-JIT Fallback)
-
-For zero first-launch JIT compilation warmup and maximum sustained CPU performance on mid-range SoCs, precompile your own PC copy's `GameAssembly.dll` into optimized `aarch64-linux-android` code bundled inside a local AOT APK (any unharvested dynamic target falls back seamlessly to the embedded Cranelift Lazy JIT):
-
-```bash
-# Directly on host:
-./build.sh --aot "/path/to/Schedule I"
-
-# Or reproducibly inside Docker (Linux / Windows WSL2):
-docker build -t schedule1-build -f docker/Dockerfile .
-docker run --rm -v "$PWD:/w" -v "/path/to/Schedule I:/game:ro" -w /w \
-  schedule1-build bash /w/build.sh --aot /game
-```
-
-Output: `out/Schedule1-Android-AOT-<version>.apk` (signed & 16-KB page aligned; never redistribute AOT APKs containing code compiled from your personal game copy).
-
-### 4. Build & Run the Linux x86-64 Lazy JIT Verification Host
-
-```bash
-./build.sh --host
-./build/host-lazy/s1-host-lazy "/path/to/Schedule I/GameAssembly.dll" "/path/to/Schedule I/Schedule I_Data"
-```
-
-### 5. Clean-Tree IP & Localization Audit
-
-```bash
-./build.sh --audit
-```
-
----
+The build requires a license permitting your use of the Unity runtime. Review redistribution rights before sharing APKs. Keep signing keys, Unity binaries and game content out of Git.
 
 ## Architecture Overview
 
@@ -136,3 +73,5 @@ Output: `out/Schedule1-Android-AOT-<version>.apk` (signed & 16-KB page aligned; 
 
 MIT License — see [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 Schedule I is a trademark of TVGS; this project is an unofficial independent compatibility tool.
+
+Steam integration adapts MIT-licensed code from [Winter](https://github.com/TheBenster/winter/tree/touch-controls). See the [Winter license](steam/LICENSE-Winter).
