@@ -7,6 +7,10 @@ Launcher and runtime support LAN broadcasts and user-defined relay connections o
 
 Public Steam metadata via api.steamcmd.net/v1/info/3164500 confirms Schedule I depot 3164501 with public and alternate manifests. Validate Windows IL2CPP payload and Unity version locally before conversion. No manifest tested on hardware.
 
+## Unity automation update
+
+Unity [release metadata](https://services.api.unity.com/unity/editor/release/v1/releases?version=2022.3.62f2&platform=LINUX) lists revision 7670c08855a9 and the Android package under MacEditorTargetInstaller even for Linux. Verified its size and published integrity value before pinning SHA-256. The workflow staging step passed locally with both Unity secrets unset. An invalid package was rejected. Extraction, ARM64 ELF identification and Java compilation with the actual UnityPlayerActivity.java and classes.jar passed. These checks supersede the earlier missing-Unity and stub results. The local APK build now reaches the SDK/NDK check. A full toolchain and CI run remain outstanding.
+
 ## What is implemented on android-enhancements
 
 * Winter-derived Kotlin session, depot and resumable transfer code under steam/ with MIT notice. The launcher offers QR approval and an optional interactive Steam Guard login with app approval or device/email code. Use a second device for QR. Account and refresh token are AES-GCM encrypted under an Android Keystore key in noBackupFilesDir. Logout clears local credentials, without revoking unrelated Steam sessions. The login path does not persist passwords. Do not share login details with maintainers or put Steam credentials in CI.
@@ -18,7 +22,7 @@ Public Steam metadata via api.steamcmd.net/v1/info/3164500 confirms Schedule I d
 
 ## Local build
 
-Use Linux x86-64, JDK 17, Android SDK platform 35, build-tools 35.0.0, NDK 27.3.13750724, CMake 3.31.5, Ninja, Rust 1.97.0, Kotlin compiler 2.2.21, Python 3, curl, Git and standard archive tools. Set ANDROID_HOME and put kotlinc on PATH. The older Docker recipe lacks Kotlin. Install **Unity 2022.3.62f2** with Android Build Support through Unity Hub under your own valid license. Unity files are proprietary. Verify that your terms permit use in this project, remote build storage and any APK distribution. Keep all inputs and builds private unless authorized. Never add game content or Unity binaries to Git.
+Use Linux x86-64, JDK 17, Android SDK platform 35, build-tools 35.0.0, NDK 27.3.13750724, CMake 3.31.5, Ninja, Rust 1.97.0, Kotlin compiler 2.2.21, Python 3, curl, Git and standard archive tools. Set ANDROID_HOME and put kotlinc on PATH. The older Docker recipe lacks Kotlin. Use the official module downloader below under your own valid Unity license. Unity Hub is optional. Unity files are proprietary. Verify that your terms permit use in this project, remote build storage and any APK distribution. Keep all inputs and builds private unless authorized. Never add game content or Unity binaries to Git.
 
 ```bash
 rustup toolchain install 1.97.0 --profile minimal --target aarch64-linux-android
@@ -26,7 +30,7 @@ rustup override set 1.97.0
 export ANDROID_NDK="$ANDROID_HOME/ndk/27.3.13750724"
 export BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
 export ANDROID_JAR="$ANDROID_HOME/platforms/android-35/android.jar"
-UNITY_ANDROID_DIR="/path/to/2022.3.62f2/Editor/Data" bash tools/fetch_unity_android.sh
+python3 tools/unity_module.py
 python3 tools/steam_libs.py
 bash build.sh --audit
 read -rs -p 'Signing password: ' KEY_PASS
@@ -53,7 +57,7 @@ git push -u origin android-enhancements
 
 The manual dispatch workflow must be present on the fork default branch. Set android-enhancements as default or merge the workflow there. Configure a protected android-release environment under Settings → Environments. Limit approvals to reviewed commits. Use a private build repository if APK artifact access must be restricted. GitHub artifacts on public repositories can be downloadable by other users.
 
-1. After Unity staging, run the commands below. Use a private storage service you control only if your license permits. Supply UNITY_URL as a time-limited direct HTTPS GET URL without redirects and UNITY_SHA256 as the 64-character digest of this ZIP. If private remote staging is not authorized, use the local build.
+1. **Default automatic mode** — leave UNITY_URL and UNITY_SHA256 unset. The runner downloads the official 677,451,775-byte Unity Android module, verifies its pinned SHA-256 and extracts only four runtime files. No Hub, editor installation or Unity login is used. **Optional private mirror** — after Unity staging, run the ZIP commands below only if using a mirror. Use a private storage service you control only if your license permits. Supply UNITY_URL as a time-limited direct HTTPS GET URL without redirects and UNITY_SHA256 as the 64-character digest of this ZIP. If private remote staging is not authorized, use the local build.
 2. Supply KEYSTORE_B64 as the single-line Base64 of the same binary signing store for all builds. Supply KEY_ALIAS and KEY_PASS as the alias and shared store/key password. If creating a new identity, run the keytool command below once. Do not replace an existing key. Never commit, print or upload the store as a build artifact.
 3. Run Actions → ARM64 launcher → Run workflow. Check apksigner verification and download launcher-arm64. Run sha256sum -c SHA256SUMS in the extracted folder. No game files or Steam account are needed for building.
 
@@ -72,7 +76,7 @@ gh secret set UNITY_SHA256 --env android-release
 
 ## Verification and next session
 
-Verified both upstream SHAs, public metadata, Maven checksums, AAPT2 compile/link with SDK 35, Kotlin compilation with the Android classpath and Java compilation with a temporary UnityPlayerActivity stub. The stub is outside the repository and cannot run the game. Host C++ syntax check passed for s1_obb_builder.cpp. Host tests below passed. No licensed Unity input, complete native APK, CI execution, live Steam session, device launch, game load, gameplay or performance results. The source review is partial. In particular review untrusted native code, library licensing, JavaSteam network behavior, permissions used by the Unity runtime, activity recreation, cancellation during sign-in, update recovery after loss of power and redaction of free-form crash messages. The multicast lock is used by LAN scanning. Docker's upstream rustup install and command-line tools download remain unverified. The workflow uses the runner JDK and SDK manager, so byte-for-byte reproducibility is unproven.
+Verified both upstream SHAs, public metadata, Maven checksums, AAPT2 compile/link with SDK 35, Kotlin compilation with the Android classpath and Java compilation with a temporary UnityPlayerActivity stub. The stub is outside the repository and cannot run the game. Host C++ syntax check passed for s1_obb_builder.cpp. Host tests below passed. No complete native APK, CI execution, live Steam session, device launch, game load, gameplay or performance results. The source review is partial. In particular review untrusted native code, library licensing, JavaSteam network behavior, permissions used by the Unity runtime, activity recreation, cancellation during sign-in, update recovery after loss of power and redaction of free-form crash messages. The multicast lock is used by LAN scanning. Docker's upstream rustup install and command-line tools download remain unverified. The workflow uses the runner JDK and SDK manager, so byte-for-byte reproducibility is unproven.
 
 ```bash
 mkdir -p build/tests

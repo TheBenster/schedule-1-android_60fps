@@ -68,7 +68,7 @@ In the launcher under **Graphics & Performance**: profile (Auto, Legion Tab Gen 
 ## Building From Source
 
 ### 1. Provide Unity `2022.3.62f2` Android IL2CPP Runtime
-Install Unity `2022.3.62f2` with **Android Build Support** in Unity Hub, then stage its runtime files (gitignored under `third_party/`):
+GitHub Actions retrieves the official Android module automatically when both Unity secrets are absent. For a local build under your Unity license, run `python3 tools/unity_module.py`. Alternatively, install Unity `2022.3.62f2` with **Android Build Support** in Unity Hub, then stage its runtime files (gitignored under `third_party/`):
 
 ```bash
 UNITY_ANDROID_DIR="/path/to/Unity/Hub/Editor/2022.3.62f2/Editor/Data" \
