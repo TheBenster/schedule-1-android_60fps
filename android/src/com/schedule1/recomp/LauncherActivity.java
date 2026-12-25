@@ -85,6 +85,8 @@ public class LauncherActivity extends Activity {
     private Button playBtn;
     private Button importFolderBtn;
     private static final int REQ_SAVES = 1010;
+    private static final int REQ_PREVIOUS = 1011;
+    private Button previousSaves;
     private android.widget.CheckBox safeMode;
     private Button exportSaves;
     private SteamPanel steamPanel;
@@ -244,6 +246,11 @@ public class LauncherActivity extends Activity {
             .addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip")
             .putExtra(Intent.EXTRA_TITLE, "Saves.zip"), REQ_SAVES));
         btnCol.addView(exportSaves);
+        previousSaves = makeButton(getString(R.string.export_previous), "#2563EB");
+        previousSaves.setOnClickListener(v -> startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip")
+            .putExtra(Intent.EXTRA_TITLE, "before-install.zip"), REQ_PREVIOUS));
+        btnCol.addView(previousSaves);
 
         importFolderBtn = makeButton(getString(R.string.btn_import_folder), "#2563EB");
         importFolderBtn.setOnClickListener(v -> startFolderPicker());
@@ -1207,6 +1214,7 @@ public class LauncherActivity extends Activity {
     private void setBusy(boolean isBusy) {
         busy = isBusy;
         exportSaves.setEnabled(!isBusy);
+        previousSaves.setEnabled(!isBusy);
         if (steamPanel != null) steamPanel.enabled(!isBusy);
         importFolderBtn.setEnabled(!isBusy);
         importZipObbBtn.setEnabled(!isBusy);
@@ -1247,7 +1255,10 @@ public class LauncherActivity extends Activity {
         });
     }
 
+    private File previousBackup() { return new File(getNoBackupFilesDir(), "before-install.zip"); }
+
     private void refreshStatus() {
+        previousSaves.setVisibility(previousBackup().isFile() ? View.VISIBLE : View.GONE);
         File ga = getGameAssemblyFile();
         File meta = getMetadataFile();
         File mainObb = getMainObbFile();
@@ -1354,12 +1365,14 @@ public class LauncherActivity extends Activity {
             return;
         }
         Uri uri = data.getData();
-        if (requestCode == REQ_SAVES) {
+        if (requestCode == REQ_SAVES || requestCode == REQ_PREVIOUS) {
             setBusy(true);
             new Thread(() -> {
                 int result;
                 try (java.io.OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
-                    SaveArchive.write(savesDirectory(), java.util.Objects.requireNonNull(out));
+                    java.util.Objects.requireNonNull(out);
+                    if (requestCode == REQ_PREVIOUS) java.nio.file.Files.copy(previousBackup().toPath(), out);
+                    else SaveArchive.write(savesDirectory(), out);
                     result = R.string.export_done;
                 } catch (Exception e) { result = R.string.export_failed; }
                 final int message = result;
@@ -1443,7 +1456,7 @@ public class LauncherActivity extends Activity {
     }
 
     private void beforeInstall() throws java.io.IOException {
-        SaveArchive.snapshot(savesDirectory(), new File(getNoBackupFilesDir(), "before-install.zip"));
+        SaveArchive.snapshot(savesDirectory(), previousBackup());
         if (!getSharedPreferences("steam_install", 0).edit().remove("manifest").commit())
             throw new java.io.IOException();
     }
@@ -1571,8 +1584,12 @@ public class LauncherActivity extends Activity {
                     }
                 }
             }
-            if (dst.exists()) dst.delete();
-            if (!tmp.renameTo(dst)) throw new java.io.IOException("rename failed");
+            try (java.util.zip.ZipFile archive = new java.util.zip.ZipFile(tmp)) {
+                if (archive.getEntry("assets/bin/Data/data.unity3d") == null)
+                    throw new java.io.IOException(getString(R.string.progress_import_folder_missing));
+            }
+            java.nio.file.Files.move(tmp.toPath(), dst.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             tmp = null;
 
             showProgress(getString(R.string.progress_extracting_obb), 1000, true);
