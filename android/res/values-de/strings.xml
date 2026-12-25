@@ -186,6 +186,12 @@
         <item>Download</item>
         <item>Prüfen</item>
         <item>Scannen</item>
+        <item>Mit Steam Guard anmelden</item>
+        <item>Steam-Konto</item>
+        <item>Passwort</item>
+        <item>Steam-Guard-Code</item>
+        <item>Falscher Code · erneut versuchen</item>
+        <item>Anmeldung in Steam bestätigen</item>
     </string-array>
     <string name="export_saves">Spielstände exportieren (ZIP)</string>
     <string name="export_failed">Export fehlgeschlagen</string>

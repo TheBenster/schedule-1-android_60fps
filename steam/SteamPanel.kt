@@ -1,6 +1,9 @@
 package com.schedule1.recomp
 
 import android.app.Activity
+import android.app.AlertDialog
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 import android.graphics.Bitmap
 import android.view.View
 import android.view.WindowManager
@@ -30,6 +33,58 @@ class SteamPanel(private val activity: Activity, private val container: LinearLa
     @Volatile private var running = false
     @Volatile private var worker: Thread? = null
     private val start = button(9) { begin() }
+    private val guard = button(20) { credentials() }
+    private var dialog: AlertDialog? = null
+
+    private fun field(label: Int, secure: Boolean) = EditText(activity).apply {
+        hint = labels[label]
+        isSaveEnabled = false
+        importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+        inputType = android.text.InputType.TYPE_CLASS_TEXT or if (secure)
+            android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD else android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+    }
+
+    private fun credentials() {
+        val account = field(21, false)
+        val password = field(22, true)
+        val content = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(account)
+            addView(password)
+        }
+        val prompt = AlertDialog.Builder(activity).setTitle(labels[20]).setView(content)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                val name = account.text.toString().trim()
+                val secret = password.text.toString()
+                password.text.clear()
+                account.text.clear()
+                if (name.isNotEmpty() && secret.isNotEmpty()) begin(name, secret)
+            }.create()
+        prompt.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        prompt.show()
+    }
+
+    private fun guardCode(wrong: Boolean): String? {
+        val reply = CompletableFuture<String?>()
+        activity.runOnUiThread {
+            if (install.paused || activity.isDestroyed || activity.isFinishing) reply.complete(null)
+            else {
+                val code = field(23, true)
+                dialog = AlertDialog.Builder(activity).setTitle(labels[if (wrong) 24 else 23])
+                    .setView(code).setOnCancelListener { reply.complete(null) }
+                    .setNegativeButton(android.R.string.cancel) { _, _ -> reply.complete(null) }
+                    .setPositiveButton(android.R.string.ok) { _, _ ->
+                        reply.complete(code.text.toString().trim())
+                        code.text.clear()
+                    }.create().apply {
+                        window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                        show()
+                    }
+            }
+        }
+        return runCatching { reply.get(120, TimeUnit.SECONDS) }.getOrNull()
+    }
     private val logout = button(10) {
         val result = runCatching { SteamLogin(activity).clear() }
         host.finishSteam(labels[if (result.isSuccess) 11 else 12])
@@ -40,6 +95,7 @@ class SteamPanel(private val activity: Activity, private val container: LinearLa
     fun enabled(value: Boolean) {
         start.isEnabled = value
         logout.isEnabled = value
+        guard.isEnabled = value
     }
     private fun controls(active: Boolean) {
         for (b in listOf(pause, cancel)) b.visibility = if (active) View.VISIBLE else View.GONE
@@ -55,7 +111,7 @@ class SteamPanel(private val activity: Activity, private val container: LinearLa
         qr.visibility = View.GONE
         activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
-    private fun begin() {
+    private fun begin(account: String? = null, password: String? = null) {
         if (running) return
         running = true
         install.paused = false
@@ -63,26 +119,33 @@ class SteamPanel(private val activity: Activity, private val container: LinearLa
         val current = host.installed()
         host.busy(true)
         controls(true)
-        host.progress(labels[0], -1)
+        host.progress(labels[if (account == null) 0 else 25], -1)
         worker = kotlin.concurrent.thread(start = false) {
             var state = 0
             var result = labels[12]
             try {
-                if (Security.getProvider("BC") !is BouncyCastleProvider) {
+                if (Security.getProvider("BC")?.javaClass != BouncyCastleProvider::class.java) {
                     Security.removeProvider("BC")
                     Security.addProvider(BouncyCastleProvider())
                 }
                 val session = SteamSession()
                 try {
-                    SteamLogin(activity).authenticate(session) { url ->
-                        val matrix = QRCodeWriter().encode(url, BarcodeFormat.QR_CODE, 512, 512)
-                        val pixels = IntArray(512*512) { if (matrix[it%512,it/512]) -16777216 else -1 }
-                        val image = Bitmap.createBitmap(pixels, 512, 512, Bitmap.Config.ARGB_8888)
-                        activity.runOnUiThread {
-                            if (running && !install.paused) {
-                                activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                                qr.setImageBitmap(image)
-                                qr.visibility = View.VISIBLE
+                    val vault = SteamLogin(activity)
+                    if (account != null) vault.clear()
+                    vault.authenticate(session) {
+                        check(!install.paused)
+                        if (account != null) session.signInWithPassword("Android launcher", account, checkNotNull(password),
+                            { _, wrong -> guardCode(wrong) }, { host.progress(labels[25], -1) })
+                        else session.signInWithQr("Android launcher") { url ->
+                            val matrix = QRCodeWriter().encode(url, BarcodeFormat.QR_CODE, 512, 512)
+                            val pixels = IntArray(512*512) { if (matrix[it%512,it/512]) -16777216 else -1 }
+                            val image = Bitmap.createBitmap(pixels, 512, 512, Bitmap.Config.ARGB_8888)
+                            activity.runOnUiThread {
+                                if (running && !install.paused) {
+                                    activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                                    qr.setImageBitmap(image)
+                                    qr.visibility = View.VISIBLE
+                                }
                             }
                         }
                     }
@@ -120,6 +183,9 @@ class SteamPanel(private val activity: Activity, private val container: LinearLa
                 if (install.paused) result = if (!install.discard) labels[15]
                     else if (runCatching { install.cancelFiles() }.isSuccess) labels[16] else labels[12]
                 activity.runOnUiThread {
+                    worker = null
+                    dialog?.cancel()
+                    dialog = null
                     running = false
                     controls(false)
                     hideQr()

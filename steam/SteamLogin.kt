@@ -26,10 +26,10 @@ internal class SteamLogin(context: Context) {
         return SteamSession.SignedIn(fields.first(), fields[1])
     }
 
-    fun authenticate(session: SteamSession, qr: (String) -> Unit) {
+    fun authenticate(session: SteamSession, fresh: () -> SteamSession.SignedIn?) {
         check(session.connect())
         val cached = if (file.exists()) runCatching { read() }.getOrNull() else null
-        val auth = cached ?: checkNotNull(session.signInWithQr("Android launcher", qr))
+        val auth = cached ?: checkNotNull(fresh())
         if (session.logOn(auth.account, auth.refreshToken) != "OK") {
             clear()
             error("Steam logon failed")

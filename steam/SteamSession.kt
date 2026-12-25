@@ -2,7 +2,6 @@ package com.schedule1.recomp
 
 import `in`.dragonbra.javasteam.enums.EResult
 import `in`.dragonbra.javasteam.steam.authentication.AuthSessionDetails
-import `in`.dragonbra.javasteam.steam.authentication.AuthenticationException
 import `in`.dragonbra.javasteam.steam.authentication.IAuthenticator
 import `in`.dragonbra.javasteam.steam.authentication.IChallengeUrlChanged
 import `in`.dragonbra.javasteam.steam.authentication.SteamAuthentication
@@ -129,10 +128,6 @@ class SteamSession {
         }
     }
 
-    /** Why the last sign-in attempt failed, as Steam or the library put it; "" when it did not fail. */
-    @Volatile var lastError: String = ""
-        private set
-
     /**
      * Signs in with the account's name and password, typed by the player; neither is kept by this class. Steam then
      * wants a second step, whichever the account has: [onWaitingForApp] is called when the sign-in is to be approved
@@ -142,7 +137,6 @@ class SteamSession {
      */
     fun signInWithPassword(deviceName: String, account: String, password: String,
                            askCode: (String, Boolean) -> String?, onWaitingForApp: () -> Unit): SignedIn? {
-        lastError = ""
         fun code(mailedTo: String, wrong: Boolean) = CompletableFuture.supplyAsync<String> {
             askCode(mailedTo, wrong) ?: throw java.util.concurrent.CancellationException("no code given")
         }
@@ -165,10 +159,6 @@ class SteamSession {
             val r = session.pollingWaitForResult().get(180, TimeUnit.SECONDS)
             SignedIn(r.accountName, r.refreshToken)
         } catch (e: Exception) {
-            var cause: Throwable = e
-            while (cause.cause != null && cause !is AuthenticationException) cause = cause.cause!!
-            lastError = if (cause is AuthenticationException) "${cause.result ?: ""} ${cause.message ?: ""}".trim() else cause.toString()
-            log("steam: password sign-in: $lastError")
             null
         }
     }

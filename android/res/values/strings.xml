@@ -186,6 +186,12 @@
         <item>Download</item>
         <item>Verify</item>
         <item>Scan</item>
+        <item>Sign in with Steam Guard instead</item>
+        <item>Steam account</item>
+        <item>Password</item>
+        <item>Steam Guard code</item>
+        <item>Incorrect code · try again</item>
+        <item>Approve sign-in in Steam</item>
     </string-array>
     <string name="export_saves">Export saves (ZIP)</string>
     <string name="export_failed">Save export failed</string>
