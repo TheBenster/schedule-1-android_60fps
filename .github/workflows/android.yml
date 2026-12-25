@@ -1,0 +1,55 @@
+name: ARM64 launcher
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    environment: android-release
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Provision toolchain
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.3.13750724' 'cmake;3.31.5'
+          rustup toolchain install 1.95.0 --profile minimal --target aarch64-linux-android
+          rustup override set 1.95.0
+          curl -fsSL https://github.com/JetBrains/kotlin/releases/download/v2.2.21/kotlin-compiler-2.2.21.zip -o /tmp/k.zip
+          echo 'a623871f1cd9c938946948b70ef9170879f0758043885bbd30c32f024e511714  /tmp/k.zip' | sha256sum -c -
+          unzip -q /tmp/k.zip -d /tmp
+          echo /tmp/kotlinc/bin >> "$GITHUB_PATH"
+      - name: Stage licensed Unity files
+        env:
+          UNITY_URL: ${{ secrets.UNITY_URL }}
+          UNITY_SHA256: ${{ secrets.UNITY_SHA256 }}
+        run: |
+          curl --proto '=https' -fs "$UNITY_URL" -o /tmp/unity.zip
+          echo "$UNITY_SHA256  /tmp/unity.zip" | sha256sum -c -
+          unzip -q /tmp/unity.zip libmain.so libunity.so classes.jar UnityPlayerActivity.java -d third_party/unity-2022.3.62f2/android
+      - name: Build and sign
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEY_PASS: ${{ secrets.KEY_PASS }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          umask 077
+          export KEYSTORE="$RUNNER_TEMP/release.keystore"
+          trap 'rm -f "$KEYSTORE"' EXIT
+          printf %s "$KEYSTORE_B64" | base64 -d > "$KEYSTORE"
+          test -s "$KEYSTORE" && test -n "$KEY_ALIAS" || exit 1
+          unset KEYSTORE_B64
+          export ANDROID_NDK="$ANDROID_HOME/ndk/27.3.13750724"
+          export BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          export ANDROID_JAR="$ANDROID_HOME/platforms/android-35/android.jar"
+          bash build.sh --audit
+          bash build.sh --lazy
+          cd out && sha256sum *.apk > SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: launcher-arm64
+          path: |
+            out/*.apk
+            out/SHA256SUMS

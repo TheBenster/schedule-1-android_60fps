@@ -21,8 +21,8 @@ ANDROID_SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/sdk}}"
 if [[ -z "${ANDROID_NDK:-}" ]]; then
     ANDROID_NDK="$(ls -d "${ANDROID_SDK}"/ndk/* 2>/dev/null | sort -V | tail -n 1 || true)"
 fi
-BUILD_TOOLS="$(ls -d "${ANDROID_SDK}"/build-tools/* 2>/dev/null | sort -V | tail -n 1 || true)"
-ANDROID_JAR="$(ls "${ANDROID_SDK}"/platforms/android-*/android.jar 2>/dev/null | sort -V | tail -n 1 || true)"
+BUILD_TOOLS="${BUILD_TOOLS:-$(ls -d "${ANDROID_SDK}"/build-tools/* 2>/dev/null | sort -V | tail -n 1 || true)}"
+ANDROID_JAR="${ANDROID_JAR:-$(ls "${ANDROID_SDK}"/platforms/android-*/android.jar 2>/dev/null | sort -V | tail -n 1 || true)}"
 
 for p in "${ANDROID_NDK}" "${BUILD_TOOLS}" "${ANDROID_JAR}"; do
     if [[ -z "${p}" || ! -e "${p}" ]]; then
@@ -48,7 +48,7 @@ echo "[lazy-apk] 1/6 Building Rust Cranelift ARM64 JIT staticlib (aarch64-linux-
     CC_aarch64_linux_android="${CC_ARM64}" \
     AR_aarch64_linux_android="${AR_ARM64}" \
     CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="${CC_ARM64}" \
-    cargo build --release --target aarch64-linux-android --lib
+    cargo build --locked --release --target aarch64-linux-android --lib
 )
 JIT_LIB="${ROOT}/jit/target/aarch64-linux-android/release/libs1jit.a"
 ls -lh "${JIT_LIB}"
@@ -57,8 +57,10 @@ echo "[lazy-apk] 2/6 Cross-compiling clean-room Lazy JIT libil2cpp.so + libadren
 ADRENO_SRC="${ROOT}/third_party/libadrenotools"
 if [[ ! -f "${ADRENO_SRC}/CMakeLists.txt" ]]; then
     mkdir -p "${ROOT}/third_party"
-    git clone --depth 1 --recursive https://github.com/bylaws/libadrenotools.git "${ADRENO_SRC}"
+    git clone --no-checkout https://github.com/bylaws/libadrenotools.git "${ADRENO_SRC}"
 fi
+git -C "${ADRENO_SRC}" checkout --detach 8fae8ce254dfc1344527e05301e43f37dea2df80
+git -C "${ADRENO_SRC}" submodule update --init --recursive
 ADRENO_BD="${BUILD_DIR}/adrenotools"
 CMAKE="$(ls -d "${ANDROID_SDK}"/cmake/*/bin/cmake 2>/dev/null | sort -V | tail -n 1 || command -v cmake)"
 NINJA="$(ls -d "${ANDROID_SDK}"/cmake/*/bin/ninja 2>/dev/null | sort -V | tail -n 1 || command -v ninja)"
@@ -231,8 +233,12 @@ echo "[lazy-apk] 5/6 Compiling Java & DEX..."
 mkdir -p "${BUILD_DIR}/java_src/com/unity3d/player"
 cp -f "${UNITY_DIR}/UnityPlayerActivity.java" "${BUILD_DIR}/java_src/com/unity3d/player/UnityPlayerActivity.java"
 find "${ROOT}/android/src" "${BUILD_DIR}/gen" "${BUILD_DIR}/java_src" -name '*.java' > "${BUILD_DIR}/sources.list"
+python3 "${ROOT}/tools/steam_apk.py" "${BUILD_DIR}"
+mapfile -t STEAM < "${BUILD_DIR}/steam.list"
+CP="$(paste -sd: "${BUILD_DIR}/steam.list")"
+kotlinc "${ROOT}/steam" -jvm-target 11 -no-stdlib -cp "${ANDROID_JAR}:${CP}" -d "${BUILD_DIR}/steam.jar"
 javac -encoding UTF-8 -source 11 -target 11 \
-    -classpath "${ANDROID_JAR}:${UNITY_DIR}/classes.jar" \
+    -classpath "${BUILD_DIR}/steam.jar:${CP}:${ANDROID_JAR}:${UNITY_DIR}/classes.jar" \
     -d "${BUILD_DIR}/classes" \
     @"${BUILD_DIR}/sources.list"
 
@@ -241,7 +247,7 @@ javac -encoding UTF-8 -source 11 -target 11 \
     --min-api 29 \
     --lib "${ANDROID_JAR}" \
     --output "${BUILD_DIR}" \
-    "${BUILD_DIR}/app_classes.jar" \
+    "${BUILD_DIR}/steam.jar" "${STEAM[@]}" "${BUILD_DIR}/app_classes.jar" \
     "${UNITY_DIR}/classes.jar"
 
 echo "[lazy-apk] 6/6 Packaging Unity assets, 16-KB zipaligning, and signing ${APK_OUT}..."
@@ -249,7 +255,8 @@ STAGE="${BUILD_DIR}/stage"
 rm -rf "${STAGE}"
 mkdir -p "${STAGE}/lib/arm64-v8a"
 cp -f "${BUILD_DIR}/base.apk" "${BUILD_DIR}/unsigned.apk"
-cp -f "${BUILD_DIR}/classes.dex" "${STAGE}/classes.dex"
+cp -f "${BUILD_DIR}"/classes*.dex "${STAGE}/"
+cp -f "${BUILD_DIR}"/jni/arm64-v8a/libzstd*.so "${STAGE}/lib/arm64-v8a/"
 cp -f "${BUILD_DIR}/jni/arm64-v8a/libil2cpp.so" "${STAGE}/lib/arm64-v8a/libil2cpp.so"
 cp -f "${BUILD_DIR}/jni/arm64-v8a/libs1repack.so" "${STAGE}/lib/arm64-v8a/libs1repack.so"
 cp -f "${BUILD_DIR}/jni/arm64-v8a/libunity.so" "${STAGE}/lib/arm64-v8a/libunity.so"
@@ -279,8 +286,12 @@ with zipfile.ZipFile(apk_path, "a", allowZip64=True) as zf:
             bn = os.path.basename(bp)
             zf.write(bp, f"assets/aot/{bn}", compress_type=zipfile.ZIP_STORED)
             print(f"[aot-apk] Bundled assets/aot/{bn} ({os.path.getsize(bp) / (1024*1024):.1f} MiB)")
-    zf.write(os.path.join(stage_dir, "classes.dex"), "classes.dex", compress_type=zipfile.ZIP_DEFLATED)
-    for so in ("libil2cpp.so", "libs1repack.so", "libunity.so", "libmain.so",
+    for dex in glob.glob(os.path.join(stage_dir, "classes*.dex")):
+        zf.write(dex, os.path.basename(dex), compress_type=zipfile.ZIP_DEFLATED)
+    with zipfile.ZipFile(os.path.join(stage_dir, "..", "resources.zip")) as resources:
+        for name in resources.namelist():
+            zf.writestr(name, resources.read(name))
+    for so in ("libzstd-jni-1.5.7-6.so", "libil2cpp.so", "libs1repack.so", "libunity.so", "libmain.so",
                "libmain_hook.so", "libfile_redirect_hook.so", "libgsl_alloc_hook.so", "libhook_impl.so"):
         p = os.path.join(stage_dir, "lib", "arm64-v8a", so)
         zf.write(p, f"lib/arm64-v8a/{so}", compress_type=zipfile.ZIP_STORED)
@@ -295,14 +306,14 @@ fi
 
 KEYSTORE="${KEYSTORE:-${ROOT}/work/release.keystore}"
 KEY_ALIAS="${KEY_ALIAS:-schedule1}"
-KEY_PASS="${KEY_PASS:-schedule1-lazy-jit}"
+export KEY_PASS="${KEY_PASS:?Set KEY_PASS for signing}"
 if [[ ! -f "${KEYSTORE}" ]]; then
     mkdir -p "$(dirname "${KEYSTORE}")"
     keytool -genkeypair -v \
         -keystore "${KEYSTORE}" \
         -alias "${KEY_ALIAS}" \
         -keyalg RSA -keysize 2048 -validity 10000 \
-        -storepass "${KEY_PASS}" -keypass "${KEY_PASS}" \
+        -storepass:env KEY_PASS -keypass:env KEY_PASS \
         -dname "CN=Schedule I Android Port, OU=CleanRoom, O=BYOG, L=Local, ST=NA, C=CH" >/dev/null 2>&1
 fi
 
@@ -312,8 +323,8 @@ fi
     --v4-signing-enabled false \
     --ks "${KEYSTORE}" \
     --ks-key-alias "${KEY_ALIAS}" \
-    --ks-pass "pass:${KEY_PASS}" \
-    --key-pass "pass:${KEY_PASS}" \
+    --ks-pass env:KEY_PASS \
+    --key-pass env:KEY_PASS \
     --out "${APK_OUT}" \
     "${BUILD_DIR}/aligned.apk"
 rm -f "${APK_OUT}.idsig"

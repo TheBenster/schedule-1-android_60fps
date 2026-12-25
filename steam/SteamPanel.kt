@@ -11,7 +11,7 @@ import java.io.File
 import java.security.Security
 import org.bouncycastle.jce.provider.BouncyCastleProvider
 
-class SteamPanel(private val activity: Activity, parent: LinearLayout,
+class SteamPanel(private val activity: Activity, private val container: LinearLayout,
                  private val labels: Array<String>, private val host: Host) {
     interface Host {
         fun busy(value: Boolean)
@@ -20,11 +20,11 @@ class SteamPanel(private val activity: Activity, parent: LinearLayout,
         fun progress(message: String, permille: Int)
         fun finishSteam(message: String)
     }
-    private val qr = ImageView(activity).apply { visibility = View.GONE; parent.addView(this) }
+    private val qr = ImageView(activity).apply { visibility = View.GONE; container.addView(this) }
     private fun button(index: Int, click: () -> Unit) = Button(activity).apply {
         text = labels[index]
         setOnClickListener { click() }
-        parent.addView(this)
+        container.addView(this)
     }
     private val install = DepotInstall(activity)
     @Volatile private var running = false
