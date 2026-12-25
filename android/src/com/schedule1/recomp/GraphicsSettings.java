@@ -23,6 +23,7 @@ final class GraphicsSettings {
 
     /* Profiles (stored as ids, not spinner positions). */
     static final String PROFILE_AUTO     = "auto";
+    static final String PROFILE_S25 = "s25_ultra";
     static final String PROFILE_LEGION   = "legion_tab5";
     static final String PROFILE_BALANCED = "balanced";
     static final String PROFILE_PERF     = "performance";
@@ -30,7 +31,7 @@ final class GraphicsSettings {
     static final String PROFILE_BATTERY  = "battery";
     static final String PROFILE_CUSTOM   = "custom";
     static final String[] PROFILE_IDS = {
-        PROFILE_AUTO, PROFILE_LEGION, PROFILE_BALANCED, PROFILE_PERF, PROFILE_QUALITY, PROFILE_BATTERY, PROFILE_CUSTOM
+        PROFILE_AUTO, PROFILE_LEGION, PROFILE_S25, PROFILE_BALANCED, PROFILE_PERF, PROFILE_QUALITY, PROFILE_BATTERY, PROFILE_CUSTOM
     };
 
     /* Option values in spinner order (labels: gfx_*_labels string-arrays, EN + DE). */
@@ -181,6 +182,7 @@ final class GraphicsSettings {
         int gm = systemGameMode(ctx);
         if (gm == 3 /* GameManager.GAME_MODE_BATTERY */) return PROFILE_BATTERY;
         if (isLegionTab3k(ctx)) return PROFILE_LEGION;
+        if ("samsung".equalsIgnoreCase(Build.MANUFACTURER) && Build.MODEL.startsWith("SM-S938")) return PROFILE_S25;
         if (gm == 2 /* GameManager.GAME_MODE_PERFORMANCE */) return PROFILE_PERF;
         return PROFILE_BALANCED;
     }
@@ -189,6 +191,11 @@ final class GraphicsSettings {
     static void applyProfile(Context ctx, Config c, String profile) {
         String p = PROFILE_AUTO.equals(profile) ? resolveAuto(ctx) : profile;
         switch (p) {
+            case PROFILE_S25:
+                android.os.PowerManager power = ctx.getSystemService(android.os.PowerManager.class);
+                boolean hot = power != null && (power.isPowerSaveMode() || power.getCurrentThermalStatus() >= android.os.PowerManager.THERMAL_STATUS_MODERATE);
+                set(c, 30, hot ? 60 : 67, hot ? 0 : 1, 75, hasRamForFullTextures(ctx) && !hot ? 0 : 1, false);
+                break;
             case PROFILE_LEGION:
                 /* Locked 60 FPS on a 120 Hz mode (even frame pacing, low touch latency),
                  * ~2036x1274 render target: still sharp at 408 ppi, ~55% fewer pixels than 3K.

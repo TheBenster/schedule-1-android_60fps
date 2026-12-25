@@ -497,7 +497,7 @@ public class Schedule1UnityActivity extends UnityPlayerActivity {
             if (fpsOverlay == null) return;
             float fps = 0f;
             try { fps = Schedule1Bridge.nativeGetFps(); } catch (Throwable ignored) {}
-            fpsOverlay.setText(fps > 0f ? String.format(java.util.Locale.US, "%.0f FPS", fps) : "-- FPS");
+            fpsOverlay.setText(fps > 0f ? String.format(java.util.Locale.US, "%.0f FPS · ~%.1f ms", fps, 1000f / fps) : "-- FPS");
             fpsOverlay.setTextColor(fps >= 55f ? Color.parseColor("#4ADE80")
                 : (fps >= 28f ? Color.parseColor("#FACC15") : Color.parseColor("#F87171")));
             fpsHandler.postDelayed(this, 500);

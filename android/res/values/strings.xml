@@ -120,6 +120,7 @@
     <string-array name="gfx_profile_labels">
         <item>Auto (detect device)</item>
         <item>Legion Tab Gen 5 (60 FPS, sharp)</item>
+        <item>Samsung Galaxy S25 Ultra (30 FPS)</item>
         <item>Balanced</item>
         <item>Performance (90 FPS)</item>
         <item>Quality</item>
