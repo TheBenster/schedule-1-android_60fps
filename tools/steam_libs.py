@@ -67,6 +67,7 @@ ANDROID_AAR = "zstd-jni-1.5.7-6.aar"
 # Shown in the APK (assets/licenses/Steam-LIBRARIES.txt) beside the licence files the libraries carry themselves.
 NOTICE = """Libraries of the Steam client in this application, unmodified, from Maven Central:
 
+ZXing Core 3.5.3 and Kotlin standard library 2.2.21 - Apache License 2.0
 JavaSteam 1.8.0 and its depot downloader (in.dragonbra) - MIT License - https://github.com/Longi94/JavaSteam
 Bouncy Castle 1.83 (org.bouncycastle) - MIT License - https://www.bouncycastle.org/licence.html
 Protocol Buffers 4.31.1 (com.google.protobuf) - BSD 3-Clause License - https://github.com/protocolbuffers/protobuf

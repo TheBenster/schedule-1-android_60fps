@@ -14,6 +14,7 @@ for so in libs.native_for_apk():
 services = {}
 with ZipFile(out / 'resources.zip', 'w') as resources:
     resources.write(libs.ROOT / 'steam/LICENSE-Winter', 'assets/licenses/Winter.txt')
+    resources.write(libs.ROOT / "steam/Kotlin-Apache-2.0.txt", "assets/licenses/Kotlin-Apache-2.0.txt")
     resources.writestr('assets/licenses/Steam.txt', libs.NOTICE)
     for jar in jars:
         with ZipFile(jar) as z:

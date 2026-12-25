@@ -304,6 +304,11 @@ else
     echo "[lazy-apk] zipalign -p 4 OK"
 fi
 
+if [[ "${UNSIGNED_ONLY:-0}" == 1 ]]; then
+    "${BUILD_TOOLS}/zipalign" -c -P 16 4 "${BUILD_DIR}/aligned.apk"
+    exit 0
+fi
+
 KEYSTORE="${KEYSTORE:-${ROOT}/work/release.keystore}"
 KEY_ALIAS="${KEY_ALIAS:-schedule1}"
 export KEY_PASS="${KEY_PASS:?Set KEY_PASS for signing}"
