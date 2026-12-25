@@ -234,6 +234,7 @@ public class Schedule1UnityActivity extends UnityPlayerActivity {
         return true;
     }
 
+    private TouchPad touchPad;
     private int gpButtons = 0;
     private int gpLTKey = 0, gpRTKey = 0;
     private int gpLTAxis = 0, gpRTAxis = 0;
@@ -269,6 +270,7 @@ public class Schedule1UnityActivity extends UnityPlayerActivity {
     }
 
     private void pushGamepadState() {
+        if (touchPad != null) touchPad.physical();
         int lt = Math.max(gpLTKey, gpLTAxis);
         int rt = Math.max(gpRTKey, gpRTAxis);
         Schedule1Bridge.nativeUpdateGamepad(gpButtons, lt, rt, gpLX, gpLY, gpRX, gpRY);
@@ -478,6 +480,8 @@ public class Schedule1UnityActivity extends UnityPlayerActivity {
         }
         detectInitialGamepad();
         super.onCreate(savedInstanceState);
+        touchPad = new TouchPad(this);
+        addContentView(touchPad, new FrameLayout.LayoutParams(-1, -1));
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (gfxConfig != null) {
             GraphicsSettings.applyDisplayMode(this, gfxFps);
@@ -526,6 +530,7 @@ public class Schedule1UnityActivity extends UnityPlayerActivity {
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
+        if (!hasFocus && touchPad != null) touchPad.reset();
         if (!hasFocus) resetGamepadState();
         Log.i(TAG, "[input] window focus=" + hasFocus);
     }
