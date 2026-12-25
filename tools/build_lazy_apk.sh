@@ -243,7 +243,12 @@ javac -encoding UTF-8 -source 11 -target 11 \
     @"${BUILD_DIR}/sources.list"
 
 (cd "${BUILD_DIR}/classes" && jar cf "${BUILD_DIR}/app_classes.jar" .)
-"${BUILD_TOOLS}/d8" \
+R8="${ROOT}/.deps/r8.jar"
+if [[ ! -f "$R8" ]]; then
+    curl -fsSL https://dl.google.com/dl/android/maven2/com/android/tools/r8/8.12.14/r8-8.12.14.jar -o "$R8"
+fi
+echo "2732a57f8c4f11ba02f223c97df91f122e483135d2991830ea5e14175c7d541a  $R8" | sha256sum -c -
+java -Xmx3g -cp "$R8" com.android.tools.r8.D8 \
     --min-api 29 \
     --lib "${ANDROID_JAR}" \
     --output "${BUILD_DIR}" \
