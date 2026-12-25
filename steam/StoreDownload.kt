@@ -294,6 +294,7 @@ class StoreDownload(private val source: Source, private val log: (String) -> Uni
     fun adoptExisting(plan: Plan, progress: (Long, Long) -> Unit = { _, _ -> }, stop: () -> Boolean = { false }): Pair<Boolean, Journal> {
         // An unplugged drive looks like a folder whose files are all gone: what the journal knows of them must stay.
         val journal = readJournal(plan)
+        journal.verified.clear() // Recheck disk contents after process death or a failed conversion.
         if (journal.adopted && plan.dest.isDirectory) {
             dropVanished(plan, journal, openJournal(plan, journal))
             return true to journal
@@ -323,6 +324,7 @@ class StoreDownload(private val source: Source, private val log: (String) -> Uni
         if (source.servers < 1) throw IllegalStateException("no content server")
         // An unplugged drive looks like a folder whose files are all gone: what the journal knows of them must stay.
         val journal = readJournal(plan)
+        journal.verified.clear() // Recheck disk contents after process death or a failed conversion.
         val jf = openJournal(plan, journal)
         dropVanished(plan, journal, jf)
         if (!journal.adopted) {

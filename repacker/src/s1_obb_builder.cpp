@@ -1109,6 +1109,7 @@ extern "C" int s1_repack_convert_steam_dir(
     fs::create_directories(obb_path.parent_path(), ec);
     fs::path obb_part = obb_path;
     obb_part += ".part";
+    Cleanup partial{obb_part};
 
     Zip32Writer zw;
     if (!zw.open(obb_part)) return set_err("Failed to open output OBB: " + obb_part.string());
@@ -1132,7 +1133,7 @@ extern "C" int s1_repack_convert_steam_dir(
     }
     if (!zw.finish()) return set_err("Failed finalizing OBB ZIP32 archive");
 
-    fs::remove(obb_path, ec);
+    // Android rename atomically replaces the previous OBB on the same volume.
     fs::rename(obb_part, obb_path, ec);
     if (ec) return set_err("Failed renaming OBB: " + ec.message());
 
@@ -1141,18 +1142,21 @@ extern "C" int s1_repack_convert_steam_dir(
         fs::path rroot(out_runtime_dir);
         fs::path rdata = rroot / "Schedule I_Data";
         if (!ga_dll.empty() && fs::is_regular_file(ga_dll)) {
-            copy_file_overwrite(ga_dll, rroot / "GameAssembly.dll");
+            if (ga_dll != rroot / "GameAssembly.dll" && !copy_file_overwrite(ga_dll, rroot / "GameAssembly.dll"))
+                return set_err("Failed staging game assembly");
         }
         fs::path meta_src = data_dir / "il2cpp_data" / "Metadata" / "global-metadata.dat";
         if (fs::is_regular_file(meta_src)) {
-            copy_file_overwrite(meta_src, rdata / "il2cpp_data" / "Metadata" / "global-metadata.dat");
+            if (!copy_file_overwrite(meta_src, rdata / "il2cpp_data" / "Metadata" / "global-metadata.dat"))
+                return set_err("Failed staging metadata");
         }
         fs::path sa_src = data_dir / "StreamingAssets";
         if (fs::is_directory(sa_src)) {
             for (const auto &ent : fs::recursive_directory_iterator(sa_src, ec)) {
                 if (!ent.is_regular_file()) continue;
                 fs::path rel = fs::relative(ent.path(), sa_src, ec);
-                if (!ec) copy_file_overwrite(ent.path(), rdata / "StreamingAssets" / rel);
+                if (ec || !copy_file_overwrite(ent.path(), rdata / "StreamingAssets" / rel))
+                    return set_err("Failed staging StreamingAssets");
             }
         }
     }
