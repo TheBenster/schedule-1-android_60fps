@@ -1,4 +1,5 @@
 #include "s1_repack.h"
+#include "s1_shader_disk_cache.h"
 #include "lz4.h"
 #include "lz4hc.h"
 
@@ -962,13 +963,10 @@ extern "C" int s1_repack_convert_steam_dir(
         if (nthreads < 2) nthreads = 2;
         if (nthreads > 8) nthreads = 8;
 
-        struct OutSlot {
-            uint64_t hash = 0;
-            std::vector<uint8_t> smolv;
-            std::vector<uint32_t> vs_spv;
-            bool ok = false;
-        };
-        std::vector<OutSlot> results(work.size());
+        shader_disk::Slots results(work.size());
+        const bool persist = out_runtime_dir && out_runtime_dir[0] && !work.empty();
+        const auto cache = obb_path.parent_path() / ".s1-shaders.bin";
+        if (persist) shader_disk::load(cache, work, results);
         std::atomic<size_t> next_i{0};
         std::atomic<size_t> done_cnt{0};
 
@@ -982,7 +980,7 @@ extern "C" int s1_repack_convert_steam_dir(
                     if (idx >= work.size()) break;
                     uint32_t exec_model = 0xFFFFFFFFu;
                     spv.clear();
-                    if (dxbc_to_remapped_spirv(work[idx].second.data(), work[idx].second.size(), spv, &exec_model)) {
+                    if (!results[idx].ok && dxbc_to_remapped_spirv(work[idx].second.data(), work[idx].second.size(), spv, &exec_model)) {
                         std::vector<uint8_t> smv;
                         if (spv_to_smolv(spv.data(), spv.size(), smv)) {
                             results[idx].hash = work[idx].first;
@@ -1012,6 +1010,7 @@ extern "C" int s1_repack_convert_steam_dir(
         }
         for (auto &th : pool) th.join();
 
+        if (persist) shader_disk::save(cache, results);
         scache.smolv.reserve(results.size());
         for (auto &r : results) {
             if (!r.ok) continue;
