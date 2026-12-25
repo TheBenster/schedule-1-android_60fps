@@ -1,4 +1,9 @@
 # Android enhancements
+
+## Current result
+
+Full local ARM64 build passed on the enhanced branch with real Unity 2022.3.62f2, JDK 17, Kotlin 2.2.21, Rust 1.97.0, SDK 35, NDK r27d and CMake 3.31.5. The prior stub and missing-tool reports below are historical. Schedule1-arm64-test.apk uses a workspace-only test key, package com.schedule1.recomp and versionCode 13. Do not uninstall an existing installation without exporting saves. A different certificate prevents in-place updates. No signing material is included in source archives. Android apksigner verified v3, zipalign -c -P 16 4 passed and tools/check_launcher_apk.py checked nine ARM64 libraries and five DEX files. Compiler warnings include a truncated snprintf in the third-party linkernsbypass helper. Test with the system GPU driver first. No device or emulator test has been run. Next verify launcher startup, login, entitlement, conversion and game load on hardware.
+
 Based on officialra00-sudo graphics-settings-legion-tab5 56452c24. GitHub fork API returned 403 for TheBenster. Work is local. Winter touch-controls 70724b9 is MIT.
 Baseline bash build.sh --audit passed (248 files). bash build.sh --lazy stopped before compilation at missing licensed Unity 2022.3.62f2 runtime. No SDK or NDK configured.
 
@@ -9,7 +14,7 @@ Public Steam metadata via api.steamcmd.net/v1/info/3164500 confirms Schedule I d
 
 ## Unity automation update
 
-Unity [release metadata](https://services.api.unity.com/unity/editor/release/v1/releases?version=2022.3.62f2&platform=LINUX) lists revision 7670c08855a9 and the Android package under MacEditorTargetInstaller even for Linux. Verified its size and published integrity value before pinning SHA-256. The workflow staging step passed locally with both Unity secrets unset. An invalid package was rejected. Extraction, ARM64 ELF identification and Java compilation with the actual UnityPlayerActivity.java and classes.jar passed. These checks supersede the earlier missing-Unity and stub results. The local APK build now reaches the SDK/NDK check. A full toolchain and CI run remain outstanding.
+Unity [release metadata](https://services.api.unity.com/unity/editor/release/v1/releases?version=2022.3.62f2&platform=LINUX) lists revision 7670c08855a9 and the Android package under MacEditorTargetInstaller even for Linux. Verified its size and published integrity value before pinning SHA-256. The workflow staging step passed locally with both Unity secrets unset. An invalid package was rejected. Extraction, ARM64 ELF identification and Java compilation with the actual UnityPlayerActivity.java and classes.jar passed. These checks supersede the earlier missing-Unity and stub results. The local APK build subsequently passed. A CI run remains outstanding.
 
 ## What is implemented on android-enhancements
 
@@ -76,7 +81,7 @@ gh secret set UNITY_SHA256 --env android-release
 
 ## Verification and next session
 
-Verified both upstream SHAs, public metadata, Maven checksums, AAPT2 compile/link with SDK 35, Kotlin compilation with the Android classpath and Java compilation with a temporary UnityPlayerActivity stub. The stub is outside the repository and cannot run the game. Host C++ syntax check passed for s1_obb_builder.cpp. Host tests below passed. No complete native APK, CI execution, live Steam session, device launch, game load, gameplay or performance results. The source review is partial. In particular review untrusted native code, library licensing, JavaSteam network behavior, permissions used by the Unity runtime, activity recreation, cancellation during sign-in, update recovery after loss of power and redaction of free-form crash messages. The multicast lock is used by LAN scanning. Docker's upstream rustup install and command-line tools download remain unverified. The workflow uses the runner JDK and SDK manager, so byte-for-byte reproducibility is unproven.
+Verified both upstream SHAs, public metadata, Maven checksums, AAPT2 compile/link with SDK 35, Kotlin compilation with the Android classpath and Java compilation with a temporary UnityPlayerActivity stub. The stub is outside the repository and cannot run the game. Host C++ syntax check passed for s1_obb_builder.cpp. Host tests below passed. No CI execution, live Steam session, device launch, game load, gameplay or performance results. The source review is partial. In particular review untrusted native code, library licensing, JavaSteam network behavior, permissions used by the Unity runtime, activity recreation, cancellation during sign-in, update recovery after loss of power and redaction of free-form crash messages. The multicast lock is used by LAN scanning. Docker's upstream rustup install and command-line tools download remain unverified. The workflow uses the runner JDK and SDK manager, so byte-for-byte reproducibility is unproven.
 
 ```bash
 mkdir -p build/tests
