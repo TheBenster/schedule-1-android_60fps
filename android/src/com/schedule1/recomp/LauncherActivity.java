@@ -84,6 +84,9 @@ public class LauncherActivity extends Activity {
     private ProgressBar progressBar;
     private Button playBtn;
     private Button importFolderBtn;
+    private static final int REQ_SAVES = 1010;
+    private android.widget.CheckBox safeMode;
+    private Button exportSaves;
     private SteamPanel steamPanel;
     private Button importZipObbBtn;
     private Button selfTestBtn;
@@ -232,6 +235,15 @@ public class LauncherActivity extends Activity {
         playBtn = makeButton(getString(R.string.btn_play), "#059669");
         playBtn.setOnClickListener(v -> launchUnity("", DEFAULT_MP_PORT, 0L));
         btnCol.addView(playBtn);
+        safeMode = new android.widget.CheckBox(this);
+        safeMode.setText(R.string.safe_mode);
+        safeMode.setTextColor(Color.WHITE);
+        btnCol.addView(safeMode);
+        exportSaves = makeButton(getString(R.string.export_saves), "#2563EB");
+        exportSaves.setOnClickListener(v -> startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip")
+            .putExtra(Intent.EXTRA_TITLE, "Saves.zip"), REQ_SAVES));
+        btnCol.addView(exportSaves);
 
         importFolderBtn = makeButton(getString(R.string.btn_import_folder), "#2563EB");
         importFolderBtn.setOnClickListener(v -> startFolderPicker());
@@ -755,7 +767,9 @@ public class LauncherActivity extends Activity {
                 }
             }
         } catch (Throwable ignored) {}
-        return sb.toString();
+        return sb.toString()
+            .replaceAll("(?im)^.*(?:password|secret|token|auth|cookie|account|steam|player|relay|lobby|https?://|@|/storage/|/data/).*$", "[redacted]")
+            .replaceAll("(?:[0-9]{1,3}[.]){3}[0-9]{1,3}|[0-9]{15,}|[a-zA-Z0-9_=-]{40,}", "[redacted]");
     }
 
     private void copyDiagnosticLog() {
@@ -1192,6 +1206,7 @@ public class LauncherActivity extends Activity {
 
     private void setBusy(boolean isBusy) {
         busy = isBusy;
+        exportSaves.setEnabled(!isBusy);
         if (steamPanel != null) steamPanel.enabled(!isBusy);
         importFolderBtn.setEnabled(!isBusy);
         importZipObbBtn.setEnabled(!isBusy);
@@ -1339,6 +1354,19 @@ public class LauncherActivity extends Activity {
             return;
         }
         Uri uri = data.getData();
+        if (requestCode == REQ_SAVES) {
+            setBusy(true);
+            new Thread(() -> {
+                int result;
+                try (java.io.OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
+                    SaveArchive.write(savesDirectory(), java.util.Objects.requireNonNull(out));
+                    result = R.string.export_done;
+                } catch (Exception e) { result = R.string.export_failed; }
+                final int message = result;
+                runOnUiThread(() -> { setBusy(false); refreshStatus(); hideProgress(getString(message)); });
+            }).start();
+            return;
+        }
         if (requestCode == REQ_EXPORT_LOG) {
             final String content = buildDiagnosticLog(true);
             new Thread(() -> {
@@ -1408,7 +1436,20 @@ public class LauncherActivity extends Activity {
         f.delete();
     }
 
+    private File savesDirectory() throws java.io.IOException {
+        File dir = getExternalFilesDir(null);
+        if (dir == null) throw new java.io.IOException();
+        return new File(dir, "Saves");
+    }
+
+    private void beforeInstall() throws java.io.IOException {
+        SaveArchive.snapshot(savesDirectory(), new File(getNoBackupFilesDir(), "before-install.zip"));
+        if (!getSharedPreferences("steam_install", 0).edit().remove("manifest").commit())
+            throw new java.io.IOException();
+    }
+
     private void runNativeConversion(File stagedDir) throws Exception {
+        beforeInstall();
         File obb = getMainObbFile();
         File obbDir = obb.getParentFile();
         if (obbDir != null && !obbDir.exists()) obbDir.mkdirs();
@@ -1493,6 +1534,7 @@ public class LauncherActivity extends Activity {
     }
 
     private void importPrebuiltObbSync(Uri uri) throws Exception {
+        beforeInstall();
         final long totalBytes = queryUriSize(uri);
         final File dst = getMainObbFile();
         File obbDir = dst.getParentFile();
@@ -1880,7 +1922,14 @@ public class LauncherActivity extends Activity {
             i.putExtra("s1_mp_join_port", directJoinPort > 0 ? directJoinPort : DEFAULT_MP_PORT);
         }
         i.putExtra("s1_mp_join_lobby", joinLobbyId);
-        if (gfxCfg != null) GraphicsSettings.putExtras(i, gfxCfg);
+        if (safeMode.isChecked()) {
+            i.putExtra("s1_vk_mode", VulkanDriverManager.MODE_SYSTEM);
+            i.putExtra("s1_vk_lib", "");
+            i.putExtra("s1_vk_dir", "");
+            GraphicsSettings.Config safe = new GraphicsSettings.Config();
+            GraphicsSettings.applyProfile(this, safe, GraphicsSettings.PROFILE_BATTERY);
+            GraphicsSettings.putExtras(i, safe);
+        } else if (gfxCfg != null) GraphicsSettings.putExtras(i, gfxCfg);
         startActivity(i);
     }
 }

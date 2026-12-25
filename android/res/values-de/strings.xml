@@ -187,4 +187,8 @@
         <item>Prüfen</item>
         <item>Scannen</item>
     </string-array>
+    <string name="export_saves">Spielstände exportieren (ZIP)</string>
+    <string name="export_failed">Export fehlgeschlagen</string>
+    <string name="export_done">Spielstände exportiert</string>
+    <string name="safe_mode">Abgesicherter Modus · Systemtreiber und niedrige Grafik</string>
 </resources>

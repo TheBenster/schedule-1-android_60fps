@@ -187,4 +187,8 @@
         <item>Verify</item>
         <item>Scan</item>
     </string-array>
+    <string name="export_saves">Export saves (ZIP)</string>
+    <string name="export_failed">Save export failed</string>
+    <string name="export_done">Saves exported</string>
+    <string name="safe_mode">Safe mode · system driver and low graphics</string>
 </resources>
