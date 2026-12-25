@@ -1,4 +1,5 @@
 # Schedule I — Android Port (`arm64-v8a`)
+> Android enhancements development branch — see [PROGRESS.md](PROGRESS.md) for updated Kotlin, signing and Unity prerequisites, test status and limitations. Upstream screenshots and release claims below are for the original port.
 
 **[Deutsch (README.de.md)](README.de.md)**
 
