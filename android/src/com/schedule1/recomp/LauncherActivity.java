@@ -84,6 +84,7 @@ public class LauncherActivity extends Activity {
     private ProgressBar progressBar;
     private Button playBtn;
     private Button importFolderBtn;
+    private SteamPanel steamPanel;
     private Button importZipObbBtn;
     private Button selfTestBtn;
     private Button copyLogBtn;
@@ -239,6 +240,16 @@ public class LauncherActivity extends Activity {
         importZipObbBtn = makeButton(getString(R.string.btn_import_zip_obb), "#1D4ED8");
         importZipObbBtn.setOnClickListener(v -> startZipOrObbPicker());
         btnCol.addView(importZipObbBtn);
+        steamPanel = new SteamPanel(this, btnCol, getResources().getStringArray(R.array.steam_panel), new SteamPanel.Host() {
+            public void busy(boolean value) { setBusy(value); }
+            public boolean installed() { return getMainObbFile().isFile() && getGameAssemblyFile().isFile() && getMetadataFile().isFile(); }
+            public void convert(File path) {
+                try { runNativeConversion(path); }
+                catch (Exception e) { throw new IllegalStateException(); }
+            }
+            public void progress(String message, int value) { showProgress(message, value, value < 0); }
+            public void finishSteam(String message) { refreshStatus(); hideProgress(message); }
+        });
 
         root.addView(btnCol);
 
@@ -1181,6 +1192,7 @@ public class LauncherActivity extends Activity {
 
     private void setBusy(boolean isBusy) {
         busy = isBusy;
+        if (steamPanel != null) steamPanel.enabled(!isBusy);
         importFolderBtn.setEnabled(!isBusy);
         importZipObbBtn.setEnabled(!isBusy);
         clearCacheBtn.setEnabled(!isBusy);

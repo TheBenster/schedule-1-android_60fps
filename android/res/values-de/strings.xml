@@ -164,4 +164,26 @@
         <item>Halb</item>
         <item>Viertel</item>
     </string-array>
+    <string-array name="steam_panel">
+        <item>Mit Steam Guard auf einem zweiten Gerät scannen</item>
+        <item>Lizenz für Schedule I prüfen</item>
+        <item>Bereits aktuell</item>
+        <item>Öffentliches Steam-Depot lesen</item>
+        <item>Windows IL2CPP und Unity 2022.3.62f2 prüfen</item>
+        <item>Speicherplatz für Download und Konvertierung prüfen</item>
+        <item>Herunterladen und prüfen</item>
+        <item>Konvertieren</item>
+        <item>Installiert</item>
+        <item>Von Steam laden / Fortsetzen / Updates prüfen</item>
+        <item>Von Steam abmelden</item>
+        <item>Steam-Anmeldedaten gelöscht</item>
+        <item>Fehler bei Schritt</item>
+        <item>Pause</item>
+        <item>Abbrechen und Download löschen</item>
+        <item>Pausiert</item>
+        <item>Abgebrochen</item>
+        <item>Download</item>
+        <item>Prüfen</item>
+        <item>Scannen</item>
+    </string-array>
 </resources>

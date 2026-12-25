@@ -164,4 +164,26 @@
         <item>Half</item>
         <item>Quarter</item>
     </string-array>
+    <string-array name="steam_panel">
+        <item>Scan with Steam Guard on a second screen</item>
+        <item>Checking Schedule I license</item>
+        <item>Already current</item>
+        <item>Reading public Steam depot</item>
+        <item>Checking Windows IL2CPP and Unity 2022.3.62f2</item>
+        <item>Checking free space for download and conversion</item>
+        <item>Downloading and verifying</item>
+        <item>Converting</item>
+        <item>Installed</item>
+        <item>Download from Steam / Resume / Check updates</item>
+        <item>Log out of Steam</item>
+        <item>Steam credentials removed</item>
+        <item>Failed at step</item>
+        <item>Pause</item>
+        <item>Cancel and delete download</item>
+        <item>Paused</item>
+        <item>Cancelled</item>
+        <item>Download</item>
+        <item>Verify</item>
+        <item>Scan</item>
+    </string-array>
 </resources>
